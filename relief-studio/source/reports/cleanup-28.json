@@ -1,0 +1,57 @@
+{
+  "base_commit": "29ec8d4dd4b7a87993c1d7606326ae70eb2bda0d",
+  "release": "28-clean-1",
+  "generated_at_utc": "2026-11-21T23:25:03.771497+00:00",
+  "scope": "Reproduced from the unmaterialized published source plus only the committed cleanup manifest.",
+  "node": "v22.16.0",
+  "chromium": "Chromium 144.0.7559.96 built on Debian GNU/Linux 13 (trixie)",
+  "source_preparation": {
+    "first_run_changed_files": 34,
+    "second_run_changed_files": 0,
+    "preview_source_files_byte_equal": 10
+  },
+  "regression": {
+    "command": "CI='' RELIEF_BROWSER='' npm test",
+    "tests": 449,
+    "passed": 446,
+    "failed": 0,
+    "skipped": 3
+  },
+  "ui_fixture": {
+    "passed": 48,
+    "failed": 0
+  },
+  "actual_poster_application": {
+    "passed": 38,
+    "failed": 0,
+    "page_errors": [],
+    "exports": [
+      {
+        "format": "pdf",
+        "bytes": 10071,
+        "sha256": "994c6a056fd95b12ff3abe5d554dc85fe95d844de1af6f5a730b95e5c2e94c48"
+      },
+      {
+        "format": "png",
+        "bytes": 67848,
+        "sha256": "fc16dbd78f69db25805ce37de78fd2cf2f1704b4aa22aa3ca2337553a4f17b5f"
+      },
+      {
+        "format": "jpeg",
+        "bytes": 93315,
+        "sha256": "1855b89473731cd877244117339811941018e810ab23b420afc4ffa421f2337d"
+      }
+    ]
+  },
+  "skipped_integration_tests": [
+    "Native official-surface union with external pinned Manifold WASM",
+    "Live LGL/3DBAG acquisition",
+    "Full native ES-module-worker 3D browser and export path"
+  ],
+  "limitations": [
+    "Browser tests use synthetic imported map data and controlled provider responses, not live geography.",
+    "Local browser policy blocks page navigation and native module workers. Poster application was executed in memory from its actual reconstructed PIN-preview HTML.",
+    "The checks do not establish architectural fidelity, printability on a physical printer, or external provider availability."
+  ],
+  "road_controls": "Values, ranges, steps, original DOM controls and calculation code preserved; keyboard events and changed raster pixels verified."
+}

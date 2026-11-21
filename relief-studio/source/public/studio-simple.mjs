@@ -13,6 +13,7 @@ export function installSimpleStudio(doc = document) {
   };
   const hidden = selector => doc.querySelectorAll(selector).forEach(el => el.classList.add('simple-retired'));
   const disclosure = (parent, id, title, nodes) => {
+    if (!parent) return null;
     const requested = new Set(nodes.filter(el => el && el.parentElement === parent));
     const selected = [...parent.children].filter(el => requested.has(el));
     if (!selected.length) return null;
@@ -32,139 +33,167 @@ export function installSimpleStudio(doc = document) {
     [...parent.children].filter(el => !keep.includes(el) && el.tagName !== 'H2'));
   const afterHint = node => node?.nextElementSibling?.matches('p.hint, p.micro') ? node.nextElementSibling : null;
 
-  // Wait until the application has booted before this layer is appended to app.js.
-  // No change/input event is dispatched during setup; saved values remain untouched.
+  // Run after application boot. Moving controls must never emit setting changes.
   body.classList.add('studio-simple');
-  text('#welcome-title', 'Dein Ort. Dein Original.');
-  text('.welcome-copy > .eyebrow', 'KARTENPOSTER & 3D-RELIEFS');
-  text('.welcome-copy > p', 'Wähle deinen Ort, gestalte dein Design und erstelle deine Druckdatei.');
-  text('#choose-poster .mode-copy > .eyebrow', 'FÜR DEINE WAND');
-  text('#choose-model .mode-copy > .eyebrow', 'FÜR DEINEN 3D-DRUCKER');
-  text('#choose-poster .mode-copy > p', 'Dein Lieblingsort als persönliches Kartenposter.');
-  text('#choose-model .mode-copy > p', 'Landschaft und Architektur als greifbares Modell.');
-  text('#panel-place > h2', 'Ort & Ausschnitt');
-  text('#panel-model > h2', 'Dein 3D-Relief');
-  text('#panel-style > h2', 'Farben & Straßen');
-  text('#panel-text > h2', 'Text & Format');
-  text('#panel-export > h2', 'Druckdatei erstellen');
-
-  // Retire duplicate shortcuts, not their underlying settings or event handlers.
-  hidden('.city-presets, #draw-area, #marker-google, .mode-copy > small');
-  const googleHint = $('#marker-google')?.previousElementSibling;
-  if (googleHint?.matches('p.hint')) googleHint.classList.add('simple-retired');
-
-  const actions = $('.header-actions');
-  if (actions) {
-    const project = disclosure(actions, 'simple-project', 'Projekt',
-      ['#new-project', '#open-project', '#save-project', '#switch-mode'].map($));
-    if (project) {
-      project.className = 'simple-project';
-      actions.prepend(project);
-      const summary = project.querySelector('summary');
-      summary.setAttribute('aria-label', 'Projektaktionen');
-      // The existing touch workspace supplies its own project menu. Unwrap there,
-      // including when a phone is rotated or the touch layout mounts asynchronously.
-      const buttons = [...project.querySelectorAll('button')];
-      const syncPhoneMenu = () => {
-        const phone = body.hasAttribute('data-phone');
-        if (phone) buttons.forEach(button => actions.insertBefore(button, project));
-        else buttons.forEach(button => project.lastElementChild.append(button));
-        project.hidden = phone; project.open = false;
-      };
-      syncPhoneMenu();
-      const Observer = doc.defaultView?.MutationObserver;
-      if (Observer) new Observer(syncPhoneMenu).observe(body, {attributes:true, attributeFilter:['data-phone']});
-      project.addEventListener('click', event => {
-        if (event.target.closest('button') && !event.target.closest('button').disabled) {
-          // Capture focus before hiding: browsers otherwise reset it to the body.
-          const restoreFocus = project.contains(doc.activeElement);
-          project.open = false;
-          if (restoreFocus) summary.focus();
-        }
-      });
-      doc.addEventListener('click', event => {
-        if (project.open && !project.contains(event.target)) project.open = false;
-      });
-      doc.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && project.open) {
-          project.open = false; summary.focus(); event.preventDefault();
-        }
-      });
-      project.addEventListener('focusout', event => {
-        // activeElement can briefly be body between pointerdown and click.
-        // Use the actual focus destination; never hide a button before its click.
-        if (event.relatedTarget && !project.contains(event.relatedTarget)) project.open = false;
-      });
-    }
-  }
-
-  const place = $('#panel-place');
-  if (place) disclosure(place, 'simple-place-more', 'Kartendaten', [field('#force-refresh')]);
-
-  const model = $('#panel-model');
-  if (model) {
-    // Road mode, curvature and profile height stay in the main panel, unchanged.
-    // Width factors in panel-style are also never moved, hidden or rewritten.
-    const surface = field('#city-surface');
-    const architecture = field('#architecture-mode');
-    const smooth = field('#terrain-smooth');
-    const landmark = $('#landmark-list');
-    const landmarkHint = landmark?.previousElementSibling;
-    const landmarkHeading = landmarkHint?.previousElementSibling;
-    const technical = [$('#aerial-setting'), $('#aerial-status'), surface, afterHint(surface),
-      $('#surface-state'), $('#hybrid-help'), architecture, afterHint(architecture), smooth, afterHint(smooth),
-      $('#model-advanced'), landmark,
-      landmarkHint?.matches('p.hint') ? landmarkHint : null,
-      landmarkHeading?.matches('.section-title') ? landmarkHeading : null];
-    const base = $('[data-setting="base"]')?.closest('label');
-    if (base?.parentElement?.matches('.field-grid')) {
-      const grid = base.parentElement;
-      model.append(base); technical.push(base);
-      grid.classList.add('simple-single-field');
-    }
-    const technicalDetails = disclosure(model, 'simple-model-more', 'Gelände & Gebäudedetails', technical);
-    // Put secondary water controls together; their values and precision do not change.
-    const water = field('#water-mode');
-    const waterHeading = water?.previousElementSibling;
-    const waterDetails = disclosure(model, 'simple-water-more', 'Gewässer & Grünflächen',
-      [waterHeading?.matches('.section-title') ? waterHeading : null, water, field('#water-profile'), field('#green-profile')]);
-    if (waterDetails && technicalDetails) model.insertBefore(waterDetails, technicalDetails);
-    // Keep source/data warnings accessible. Only the generic explanatory callout folds away.
-    const callout = model.querySelector(':scope > .callout');
-    if (callout && technicalDetails) technicalDetails.lastElementChild.prepend(callout);
-  }
-
-  const style = $('#panel-style');
-  const posterDetails = style?.querySelector(':scope > [data-mode-only="poster"]');
-  if (posterDetails) {
-    const buildings = $('[data-setting="showBuildings"]')?.closest('label');
-    const labels = $('[data-setting="showLabels"]')?.closest('label');
-    const heading = posterDetails.querySelector(':scope > .section-title');
-    rest(posterDetails, 'simple-style-more', 'Orte, Ebenen & eigene Farben', [heading, buildings, labels]);
-  }
-
-  const typography = $('#panel-text');
-  if (typography) {
-    const presets = typography.querySelector('.design-presets');
-    const keep = [presets, field('[data-setting="title"]'), field('[data-setting="subtitle"]'),
-      field('[data-setting="caption"]'), field('[data-setting="font"]'), field('#paper'),
-      $('#portrait')?.parentElement, field('[data-setting="paperW"]'), field('#map-scale'), field('#margin-space')];
-    // Section headings are redundant with the clear field labels in this shorter panel.
-    typography.querySelectorAll(':scope > .section-title').forEach(el => el.classList.add('simple-retired'));
-    rest(typography, 'simple-text-more', 'Typografie & weitere Optionen', keep);
-  }
-
-  const exp = $('#poster-export-options');
-  if (exp) {
-    const dpi = field('[data-setting="dpi"]');
-    const adaptive = field('[data-setting="adaptive"]');
-    disclosure(exp, 'simple-export-more', 'Auflösung & Dateigröße', [dpi, afterHint(dpi), adaptive, afterHint(adaptive)]);
-  }
+  updateLabels();
+  retireShortcuts();
+  configureProjectMenu();
+  organizePlace();
+  organizeModel();
+  organizeStyle();
+  organizeTypography();
+  organizeExport();
   // Restored focus and form validity must work even when a field lives in a disclosure.
   doc.addEventListener('invalid', event => {
-    let parent = event.target.parentElement;
-    while (parent) { if (parent.matches('details.simple-details')) parent.open = true; parent = parent.parentElement; }
+    // Open native nested disclosures too (for example #model-advanced).
+    for (let parent = event.target.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches('details')) parent.open = true;
+    }
   }, true);
+
+  function updateLabels() {
+    text('#welcome-title', 'Dein Ort. Dein Original.');
+    text('.welcome-copy > .eyebrow', 'KARTENPOSTER & 3D-RELIEFS');
+    text('.welcome-copy > p', 'Wähle deinen Ort, gestalte dein Design und erstelle deine Druckdatei.');
+    text('#choose-poster .mode-copy > .eyebrow', 'FÜR DEINE WAND');
+    text('#choose-model .mode-copy > .eyebrow', 'FÜR DEINEN 3D-DRUCKER');
+    text('#choose-poster .mode-copy > p', 'Dein Lieblingsort als persönliches Kartenposter.');
+    text('#choose-model .mode-copy > p', 'Landschaft und Architektur als greifbares Modell.');
+    text('#panel-place > h2', 'Ort & Ausschnitt');
+    text('#panel-model > h2', 'Dein 3D-Relief');
+    text('#panel-style > h2', 'Farben & Straßen');
+    text('#panel-text > h2', 'Text & Format');
+    text('#panel-export > h2', 'Druckdatei erstellen');
+  }
+
+  function retireShortcuts() {
+    // Retire duplicate shortcuts, not their underlying settings or event handlers.
+    hidden('.city-presets, #draw-area, #marker-google, .mode-copy > small');
+    const googleHint = $('#marker-google')?.previousElementSibling;
+    if (googleHint?.matches('p.hint')) googleHint.classList.add('simple-retired');
+  }
+
+  function configureProjectMenu() {
+    const actions = $('.header-actions');
+    if (actions) {
+      const project = disclosure(actions, 'simple-project', 'Projekt',
+        ['#new-project', '#open-project', '#save-project', '#switch-mode'].map($));
+      if (project) {
+        project.className = 'simple-project';
+        actions.prepend(project);
+        const summary = project.querySelector('summary');
+        summary.setAttribute('aria-label', 'Projektaktionen');
+        // The existing touch workspace supplies its own project menu. Unwrap there,
+        // including when a phone is rotated or the touch layout mounts asynchronously.
+        const buttons = [...project.querySelectorAll('button')];
+        const content = project.querySelector('.simple-details-content');
+        const syncPhoneMenu = () => {
+          const phone = body.hasAttribute('data-phone');
+          if (phone) buttons.forEach(button => actions.insertBefore(button, project));
+          else buttons.forEach(button => content.append(button));
+          project.hidden = phone; project.open = false;
+        };
+        syncPhoneMenu();
+        const Observer = doc.defaultView?.MutationObserver;
+        if (Observer) new Observer(syncPhoneMenu).observe(body, {attributes:true, attributeFilter:['data-phone']});
+        project.addEventListener('click', event => {
+          const button = event.target.closest?.('button');
+          if (button && !button.disabled) {
+            // Capture focus before hiding: browsers otherwise reset it to the body.
+            const restoreFocus = project.contains(doc.activeElement);
+            project.open = false;
+            if (restoreFocus) summary.focus();
+          }
+        });
+        doc.addEventListener('click', event => {
+          if (project.open && !project.contains(event.target)) project.open = false;
+        });
+        doc.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && project.open) {
+            project.open = false; summary.focus(); event.preventDefault();
+          }
+        });
+        project.addEventListener('focusout', event => {
+          // activeElement can briefly be body between pointerdown and click.
+          // Use the actual focus destination; never hide a button before its click.
+          if (event.relatedTarget && !project.contains(event.relatedTarget)) project.open = false;
+        });
+      }
+    }
+  }
+
+  function organizePlace() {
+    const place = $('#panel-place');
+    if (place) disclosure(place, 'simple-place-more', 'Kartendaten', [field('#force-refresh')]);
+  }
+
+  function organizeModel() {
+    const model = $('#panel-model');
+    if (model) {
+      // Road mode, curvature and profile height stay in the main panel, unchanged.
+      // Width factors in panel-style are also never moved, hidden or rewritten.
+      const surface = field('#city-surface');
+      const architecture = field('#architecture-mode');
+      const smooth = field('#terrain-smooth');
+      const landmark = $('#landmark-list');
+      const landmarkHint = landmark?.previousElementSibling;
+      const landmarkHeading = landmarkHint?.previousElementSibling;
+      const technical = [$('#aerial-setting'), $('#aerial-status'), surface, afterHint(surface),
+        $('#surface-state'), $('#hybrid-help'), architecture, afterHint(architecture), smooth, afterHint(smooth),
+        $('#model-advanced'), landmark,
+        landmarkHint?.matches('p.hint') ? landmarkHint : null,
+        landmarkHeading?.matches('.section-title') ? landmarkHeading : null];
+      const base = $('[data-setting="base"]')?.closest('label');
+      if (base?.parentElement?.matches('.field-grid')) {
+        const grid = base.parentElement;
+        model.append(base); technical.push(base);
+        grid.classList.add('simple-single-field');
+      }
+      const technicalDetails = disclosure(model, 'simple-model-more', 'Gelände & Gebäudedetails', technical);
+      // Put secondary water controls together; their values and precision do not change.
+      const water = field('[data-setting="waterMode"]');
+      const waterHeading = water?.previousElementSibling;
+      const waterDetails = disclosure(model, 'simple-water-more', 'Gewässer & Grünflächen',
+        [waterHeading?.matches('.section-title') ? waterHeading : null, water, field('#water-profile'), field('#green-profile')]);
+      if (waterDetails && technicalDetails) model.insertBefore(waterDetails, technicalDetails);
+      // Keep source/data warnings accessible. Only the generic explanatory callout folds away.
+      const callout = model.querySelector(':scope > .callout');
+      if (callout && technicalDetails) technicalDetails.lastElementChild.prepend(callout);
+    }
+  }
+
+  function organizeStyle() {
+    const style = $('#panel-style');
+    const posterDetails = style?.querySelector(':scope > [data-mode-only="poster"]');
+    if (posterDetails) {
+      const buildings = $('[data-setting="showBuildings"]')?.closest('label');
+      const labels = $('[data-setting="showLabels"]')?.closest('label');
+      const heading = posterDetails.querySelector(':scope > .section-title');
+      rest(posterDetails, 'simple-style-more', 'Orte, Ebenen & eigene Farben', [heading, buildings, labels]);
+    }
+  }
+
+  function organizeTypography() {
+    const typography = $('#panel-text');
+    if (typography) {
+      const presets = typography.querySelector('.design-presets');
+      const keep = [presets, field('[data-setting="title"]'), field('[data-setting="subtitle"]'),
+        field('[data-setting="caption"]'), field('[data-setting="font"]'), field('#paper'),
+        $('#portrait')?.parentElement, field('[data-setting="paperW"]'), field('#map-scale'), field('#margin-space')];
+      // Section headings are redundant with the clear field labels in this shorter panel.
+      typography.querySelectorAll(':scope > .section-title').forEach(el => el.classList.add('simple-retired'));
+      rest(typography, 'simple-text-more', 'Typografie & weitere Optionen', keep);
+    }
+  }
+
+  function organizeExport() {
+    const exp = $('#poster-export-options');
+    if (exp) {
+      const dpi = field('[data-setting="dpi"]');
+      const adaptive = field('[data-setting="adaptive"]');
+      disclosure(exp, 'simple-export-more', 'Auflösung & Dateigröße', [dpi, afterHint(dpi), adaptive, afterHint(adaptive)]);
+    }
+  }
 }
 
 export const simpleCSS = `
@@ -274,24 +303,31 @@ body.studio-simple{--paper:#f6f5f1;--surface:#fff;--ink:#26332d;--muted:#6c756f;
 }
 @media(prefers-reduced-motion:reduce){.studio-simple button{transition:none}.studio-simple .mode-card:hover{transform:none}}
 `;
-const jsSuffix = '\n/* RELIEF_SIMPLE_APP_V1 */\n;(' + installSimpleStudio.toString() + ')();\n';
+const jsSuffix = '\n/* RELIEF_SIMPLE_APP_V2 */\n;(' + installSimpleStudio.toString() + ')();\n';
 const cssSuffix = '\n' + simpleCSS;
 const suffixes = { 'public/app.js': jsSuffix, 'public/style.css': cssSuffix };
+const layerMarker = name => name.endsWith('.js') ? 'RELIEF_SIMPLE_APP_' : 'RELIEF_SIMPLE_CSS_';
+
+/** Validate every target before committing, so a rejected layer changes nothing. */
 export function applySimpleStudio(files) {
+  const pending = [];
   for (const [name, suffix] of Object.entries(suffixes)) {
-    if (typeof files[name] !== 'string' || files[name].endsWith(suffix)) continue;
-    if (files[name].includes(name.endsWith('.js') ? 'RELIEF_SIMPLE_APP_V1' : 'RELIEF_SIMPLE_CSS_V1')) {
+    const source = files[name];
+    if (typeof source !== 'string' || source.endsWith(suffix)) continue;
+    if (source.includes(layerMarker(name))) {
       throw Error('Simple Studio: unknown existing UI layer in ' + name);
     }
-    files[name] += suffix;
+    pending.push([name, source + suffix]);
   }
+  for (const [name, value] of pending) files[name] = value;
   return files;
 }
+
 export function unapplySimpleStudio(name, source) {
   const suffix = suffixes[name];
   if (!suffix) return source;
   if (source.endsWith(suffix)) return source.slice(0, -suffix.length);
-  if (source.includes(name.endsWith('.js') ? 'RELIEF_SIMPLE_APP_V1' : 'RELIEF_SIMPLE_CSS_V1')) {
+  if (source.includes(layerMarker(name))) {
     throw Error('Simple Studio: refusing to remove modified UI layer in ' + name);
   }
   return source;

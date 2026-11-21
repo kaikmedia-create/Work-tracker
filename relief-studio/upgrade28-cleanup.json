@@ -1,0 +1,420 @@
+{
+  "version": "28-clean-1",
+  "changes": {
+    "public/architecture.js": {
+      "base": "399a3611df8c8289332c18e982d58685ae31329139cae102572c5988d79bd297",
+      "result": "aa96bf041b9a4fd0d2ef10c79bb1c08ccf4b62271d2913a58ee143b86dadd4f0",
+      "edits": [
+        [
+          529,
+          1,
+          [
+            " // Track only edges incident to zero-area triangles. Scanning every triangle",
+            " // is necessary to locate their neighbors, but indexing millions of unrelated",
+            " // edges exhausts browser memory on dense cities such as Bergen.",
+            " const tracked=new Set();for(const i of zero)for(let j=0;j<3;j++)tracked.add(key(t[i+j],t[i+(j+1)%3]));",
+            " function change(i,add){for(let j=0;j<3;j++){const k=key(t[i+j],t[i+(j+1)%3]);if(!tracked.has(k))continue;let list=edges.get(k);if(add){if(!list)edges.set(k,list=[]);list.push(i);}else{const at=list.indexOf(i);if(at>=0)list.splice(at,1);if(!list.length)edges.delete(k);}}}"
+          ]
+        ]
+      ]
+    },
+    "public/app.js": {
+      "base": "899c85c416aa7c4accefb4261397d9f7bbcd3f84e030ec4174088b825428e61c",
+      "result": "57e6b4e312d27e37f943c285ca36bf919b7af6dbbec06d28f248bc0d159f7e3d",
+      "edits": [
+        [
+          346,
+          1,
+          [
+            "  const historicWarnings=(data.warnings||[]).filter(w=>/historische(?: und kulturelle)? Orte|Sehenswürdigkeiten/i.test(w));"
+          ]
+        ]
+      ]
+    }
+  },
+  "sourceChanges": {
+    "tests/v28_gate.test.mjs": {
+      "base": "24f3556e4d35983bcbfc1d509ae93b0d0a13083a229986a4255c2ea3ff262394",
+      "result": "ee9393f584f1874ae98222f2690c8e08b517a726c0e0176b82a0f29bda03d8b6",
+      "edits": [
+        [
+          14,
+          1,
+          [
+            " vm.runInNewContext(code,ctx,{filename:join(site,'gate-base-v28.js'),importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});return {load:()=>els.login.onsubmit({preventDefault(){}}),html:()=>html,files:()=>ctx.window.RELIEF_SOURCE_FILES,els,calls:()=>calls,downloaded:()=>downloaded};"
+          ]
+        ]
+      ]
+    },
+    "tests/v15_gate.test.mjs": {
+      "base": "32bb831f8c4312d95f7395330278e84a64f442c7e32cf2355c0bf724dc518e0d",
+      "result": "41be450c2671390bb7472a28e847d5b0863858924aaf28ae6cc02f2cbb0c08a3",
+      "edits": [
+        [
+          22,
+          1,
+          [
+            "  else if(key==='public/viewer.js')assert.equal(createHash('sha256').update(r.files()[key]).digest('hex'),'c644aef7b7a4a7c97e9400811f2650ae4f43ce2d6ef0ce5115a73043ec14a295',name);else if(key==='public/core.js')assert.equal(createHash('sha256').update(r.files()[key]).digest('hex'),'714dca6989540620530dd83e46e2a890496845fad499eff717bb8f238d5791a0',name);else if(key==='public/worker.js')assert.equal(createHash('sha256').update(r.files()[key]).digest('hex'),'d94442ddb4e08b23f8f9a62965be3b53d8801ab023aaf9a738dfa9623672b4e2',name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(r.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(r.files()[key],await readFile(join(root,'public',name),'utf8'),name);"
+          ]
+        ]
+      ]
+    },
+    "tests/v17_gate.test.mjs": {
+      "base": "ad513a80f3f86956eed91267559b33d848f06661342036c8f2ba4488844db53f",
+      "result": "3b8bdef7e2b4dc53b6da92fbae14527b669a29852b9ca01b44365ccb3661e8ec",
+      "edits": [
+        [
+          21,
+          1,
+          [
+            "  else if(key==='public/data.js')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'6a8dfbf23828551b090f611b820e7f29bff40ff29ea7abe10629068f36583ab3',name);else if(key==='public/core.js')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'714dca6989540620530dd83e46e2a890496845fad499eff717bb8f238d5791a0',name);else if(key==='public/worker.js')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'d94442ddb4e08b23f8f9a62965be3b53d8801ab023aaf9a738dfa9623672b4e2',name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,'public',name),'utf8'),name);"
+          ]
+        ]
+      ]
+    },
+    "tests/v18_gate.test.mjs": {
+      "base": "80d68d2482db83f9809b36582d8d1d7f4dbd3221932f069da146bde4a813207e",
+      "result": "1cf1244d0594c422788e4ba2ac985afa8642706db3068d939b8f8e306743519a",
+      "edits": [
+        [
+          19,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css']){const key='public/'+name;let expected;for(let n=19;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v19_gate.test.mjs": {
+      "base": "50066ea15934fcfe9731baada139fc785e2bc14a572f29b31343e8edafe91b6d",
+      "result": "33bec8ab59aa3cb1fe887bb5efc5ffd97041ed11a26d3559e3f69595cb53a116",
+      "edits": [
+        [
+          19,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css']){const key='public/'+name;let expected;for(let n=20;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v20_gate.test.mjs": {
+      "base": "f00084e02b7e3bf26271fd4012d80fa00463b390e4d5e21d7d70aa165a44cef1",
+      "result": "3e652a8472ec93d73000cd6daf83a27a5b336ce2e41226260054142ef0a298bc",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css']){const key='public/'+name;let expected;for(let n=21;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v21_gate.test.mjs": {
+      "base": "20e15c09f8403024e55a51c405b058bd94eda324fa3aa857acc4148439177a57",
+      "result": "a1036c820916c7c02578a3105ef9421d00201531bffcd2d505d9bdda1847ab15",
+      "edits": [
+        [
+          19,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=22;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v22_gate.test.mjs": {
+      "base": "1cb53ac1498f157871e5c92741759146804aaeb38ec16b46449945184482da4b",
+      "result": "b234c827ab39f86a18b6369c0c99a0c65b3ca5fa13bc8a0eb7c004a1a10e3786",
+      "edits": [
+        [
+          19,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=23;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v23_gate.test.mjs": {
+      "base": "1325db94751633a0910c6f2fd3e3bb6ca518a3836115f5f7df3704bbe74e063c",
+      "result": "8901138f6b1c3169a85f1dc36a390e0088f3f7bc03730e17264777dcabec2c99",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=24;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v24_gate.test.mjs": {
+      "base": "81a1a65bd0dc78315c69f6b0c2d68b10a98e17984f2308186fd6a47f63164eb4",
+      "result": "c15045b4ab998be1ebc8ba60cdee6df5de51140b58e03c698d3d116303faa212",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=25;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v25_gate.test.mjs": {
+      "base": "3d45e3fc644e7039a3741284845df79dd23ff5d12adebeeffd69577565178f59",
+      "result": "36a58ffe10759dcb0c7cad2d84653bfeaa115a4b21fb33be0b974a86819d0c2a",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=26;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v26_gate.test.mjs": {
+      "base": "a5f813c8be08ddb7da42f601d376d603ec06b7b86fe55d65df584122f511a786",
+      "result": "2781948924bb1a4012a64ba2c166ab2e4edfed064d28b73786d3730355a4736d",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=27;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/v27_gate.test.mjs": {
+      "base": "3d3b506cbee828fb22a812c2830f2a0dff7efec676ff758b0253c2a9650142eb",
+      "result": "4eda90963ec5bebe01ea771af07f7562825632df26fa4045929ad2f140a39e92",
+      "edits": [
+        [
+          18,
+          1,
+          [
+            " for(const name of ['data.js','app.js','diagnostics.js','index.html','architecture.js','worker.js','core.js','style.css','viewer.js']){const key='public/'+name;let expected;for(let n=28;n<=28&&!expected;n++){expected=JSON.parse(await readFile(join(site,'upgrade'+n+'.json'),'utf8')).changes[key]?.base;}expected ??= JSON.parse(await readFile(join(site,'upgrade28-survey.json'),'utf8')).changes[key]?.base;if(expected)assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),expected,name);else if(key==='public/style.css')assert.equal(createHash('sha256').update(x.files()[key]).digest('hex'),'83ec43c5c629951007442f9e3516110eea9d4f86f9dd17ecd89f656e6da3677c','historical stylesheet, before UX presentation layers');else assert.equal(x.files()[key],await readFile(join(root,key),'utf8'),name);}"
+          ]
+        ]
+      ]
+    },
+    "tests/diagnose19.test.mjs": {
+      "base": "5b94aa0394bb64e092ab9801a3ba0e80434ce8d5bb7d2e30cdab1a3acb9a9e8c",
+      "result": "30e51c723e92164f645a23b6ec1153377d071b2421ecb1dcfe12defa290ed62e",
+      "edits": [
+        [
+          13,
+          1,
+          [
+            "test('fractional crop dimensions remain supported after numeric shortcuts are retired; minimum is 100 m',()=>{const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');for(const k of ['heightKm','widthKm'])assert(!html.includes('data-setting=\"'+k+'\"'),'retired numeric shortcut: '+k);const settings=RS.cleanSettings({widthKm:.360,heightKm:2.027});assert.equal(settings.widthKm,.360);assert.equal(settings.heightKm,2.027);assert.doesNotThrow(()=>RS.validateBounds(RS.boundsFor(8.68,49.55,settings.widthKm,settings.heightKm)));assert.doesNotThrow(()=>RS.validateBounds(RS.boundsFor(8.68,49.55,.1,.1)));const b=[8.68,49.55,8.68001,49.55001];assert.throws(()=>RS.validateBounds(b),e=>e.code==='AREA_TOO_SMALL'&&e.message.includes('100 m'));});"
+          ]
+        ]
+      ]
+    },
+    "tests/official.test.mjs": {
+      "base": "344885ff1d8d89833975d166d3f0f58794645382a8f0c6b7cfd46f7ff5a8dbfc",
+      "result": "5c4b928881bcf760bf36b1bac9870de5494bffcc2f6a4ffa55c2efbb6383af39",
+      "edits": [
+        [
+          30,
+          1,
+          [
+            "test('full source shell is united with terrain without building exaggeration',{skip:!process.env.RELIEF_MANIFOLD_DIR&&process.env.RELIEF_NETWORK_TESTS!=='1'?'Requires pinned Manifold kernel: set RELIEF_MANIFOLD_DIR or run npm run test:network':false},async()=>{const s=R.cleanSettings({mode:'model',modelWidth:100,resolution:65,frame:1,roadRelief:0,buildingFactor:9,landmarkFactor:9});const mesh=await buildSurface(R,data(),s,{kernelLoader:kernel});assert.equal(mesh.officialAudit.direct,1);assert.equal(mesh.kind,'architecture');assert.equal(mesh.preview,undefined);assert(Math.abs(mesh.zmax-23)<.01);assert.equal(mesh.officialPlacement.length,1);assert.equal(mesh.officialAudit.buildingEvidence.counts.exact,1);assert.equal(mesh.officialAudit.buildingEvidence.schema,'rs-building-evidence-1');"
+          ]
+        ]
+      ]
+    },
+    "tests/official-live.test.mjs": {
+      "base": "499be7ccaf0c7a80b263ec4c08cf114298fadbd6a23c760ad7e2c24146a8efee",
+      "result": "96ecf826a5b911c068e5d5ff834a531acac86eb37264a8c00f1e0e260005ea67",
+      "edits": [
+        [
+          3,
+          1,
+          [
+            "test('live official CityGML/CityJSON shells: bounded source acquisition and native parser',{skip:process.env.RELIEF_NETWORK_TESTS!=='1',timeout:180000},async()=>{"
+          ]
+        ]
+      ]
+    },
+    "tests/recovery_v14.test.mjs": {
+      "base": "b592d4f365bbaa298a9704e7119d2f40de7c2b779f2997304c19a7bced1d40d9",
+      "result": "313dd0c081a00cd74c7ae5240b44dbb3c674100bdf0a1d9baf4f87f709b19850",
+      "edits": [
+        [
+          6,
+          1,
+          [
+            "import {requestLayer as kind} from './support/data-loader-fixture.mjs';"
+          ]
+        ],
+        [
+          11,
+          1,
+          [
+            " const counts={geometry:0,relations:0,pois:0,trees:0},events=[];"
+          ]
+        ],
+        [
+          18,
+          1,
+          [
+            " const counts={geometry:0,relations:0,pois:0,trees:0};"
+          ]
+        ]
+      ]
+    },
+    "tests/reliability_v17.test.mjs": {
+      "base": "bd1f58b0216af9f4619d570fcc3d1c7aff5297fd2bd42b5461cc855878e1d135",
+      "result": "d433d85b9f3464765b6b06dfc6cbf2024ad08c07373541436f08e56053f9e979",
+      "edits": [
+        [
+          5,
+          1,
+          [
+            "import {cacheKey as key} from './support/data-loader-fixture.mjs';"
+          ]
+        ],
+        [
+          11,
+          1,
+          [
+            " const cache=store();for(const layer of ['geometry','relations','pois','trees'])await cache.set(key(bounds,layer),raw);"
+          ]
+        ],
+        [
+          17,
+          1,
+          [
+            " const cache=store();for(const layer of ['geometry','pois','trees'])await cache.set(key(bounds,layer),raw);"
+          ]
+        ]
+      ]
+    },
+    "tests/v10.test.mjs": {
+      "base": "64d5b35a9657ce21d53bd343e7f873f82cff3897a51873857911c10356f77b35",
+      "result": "ed8b20b2b366eeff57d33fac83b6dec40dd2c05fd580728407a467dc2a43102c",
+      "edits": [
+        [
+          60,
+          1,
+          [
+            "  assert(d.warnings.some(w=>w.includes('historische und kulturelle Orte')));"
+          ]
+        ]
+      ]
+    },
+    "tests/v11.test.mjs": {
+      "base": "55b43179797d51b8db355f2855ea3f2cee40d126d3496b3a66e41e4fff4d145f",
+      "result": "91240d117dcc15b501fd24d79ac50a79e5c29e35be15feab3ec85f7ce9f9f1c4",
+      "edits": [
+        [
+          37,
+          1,
+          [
+            " const start=performance.now(),d=await l.loadMap(b,loadOptions);assert.equal(d.buildings.length,1);assert(d.warnings.some(w=>w.includes('historische und kulturelle Orte')));assert(poiAborted);assert(performance.now()-start<400);"
+          ]
+        ],
+        [
+          41,
+          2,
+          [
+            " assert((await l.loadMap(b,loadOptions)).warnings.some(x=>x.includes('historische und kulturelle Orte')));assert.equal(calls.filter(x=>x==='pois').length,2,'initial POI failure tries the two bounded cultural providers');fail=false;",
+            " const d=await l.loadMap(b,loadOptions);assert.equal(d.landmarks.length,1);assert.equal(calls.filter(x=>x==='geometry').length,1);assert.equal(calls.filter(x=>x==='relations').length,1);assert.equal(calls.filter(x=>x==='pois').length,3,'next load retries POIs once without refetching base data');"
+          ]
+        ]
+      ]
+    },
+    "tests/v13.test.mjs": {
+      "base": "1c0201c4cea3ed2223a2a367d94f3eaa61642be8794e24382e443530d084c278",
+      "result": "3eddbc5d403155caa21f66d034dc05e420e452a287417d406abfdeb3ed492ac3",
+      "edits": [
+        [
+          8,
+          1,
+          [
+            "import {requestLayer as classify} from './support/data-loader-fixture.mjs';"
+          ]
+        ]
+      ]
+    },
+    "tests/ui29.test.mjs": {
+      "base": "99fd62bac6c7ff46e655402d8bc5a48b1ad100b9ae3e9316087f3bc6c86a54f9",
+      "result": "f7dcd7d7c542734f40849429443e87e5076f48c25174c3fcf22d90ea18cc38ff",
+      "edits": [
+        [
+          7,
+          1,
+          [
+            "import {composeGate,uiRelease} from '../public/official-gate.mjs';"
+          ]
+        ],
+        [
+          37,
+          2,
+          [
+            " assert.ok(gate.includes('relief-ux29.mjs?v='+uiRelease));",
+            " assert.ok(gate.indexOf('28-bergen-1')<gate.indexOf('relief-ux29.mjs?v='+uiRelease));"
+          ]
+        ]
+      ]
+    },
+    "tests/studio-simple.test.mjs": {
+      "base": "dabcb945c6cc5c5ba2c67ff2ee79d39a591c82f7563ed09dcbfa1690f1dc56c4",
+      "result": "cab8a3aa1e36def73d943779985c2dfb5d7a88e58c6362368966c9fdd5812d62",
+      "edits": [
+        [
+          49,
+          0,
+          [
+            "test('app remains untouched when a stylesheet patch is rejected', () => {",
+            "  const files = {'public/app.js':'void 0;', 'public/style.css':'/* RELIEF_SIMPLE_CSS_V1 */ unknown'};",
+            "  const before = {...files};",
+            "  assert.throws(()=>applySimpleStudio(files), /unknown existing/);",
+            "  assert.deepEqual(files, before);",
+            "});",
+            "test('an unknown future UI version is not stacked or removed', () => {",
+            "  const source='/* RELIEF_SIMPLE_APP_V99 */ unknown';",
+            "  assert.throws(()=>applySimpleStudio({'public/app.js':source}), /unknown existing/);",
+            "  assert.throws(()=>unapplySimpleStudio('public/app.js',source), /refusing/);",
+            "});",
+            ""
+          ]
+        ]
+      ]
+    },
+    "tests/studio-simple.browser.py": {
+      "base": "84f065166bdbf83707bccd5ae64db7c7daa5bfa6752648df790a61c194cee0b2",
+      "result": "4723f050241dc1b41b14480078072992ec9e03ce7074d472db4a31257d80e62e",
+      "edits": [
+        [
+          52,
+          0,
+          [
+            "        check('Water profile selector follows production data-setting, not a nonexistent ID',page.locator('[data-setting=waterMode]').evaluate('(el)=>el.closest(\"details\")?.id===\"simple-water-more\"'))",
+            "        page.evaluate(\"document.getElementById('model-advanced').innerHTML+='<input id=invalid-nested type=number min=0 max=1 value=2>'; document.getElementById('invalid-nested').checkValidity()\")",
+            "        check('Invalid nested field opens native and simplified disclosures',page.evaluate(\"document.getElementById('model-advanced').open&&document.getElementById('simple-model-more').open\"))",
+            ""
+          ]
+        ]
+      ]
+    },
+    "tests/studio-simple.fixture.html": {
+      "base": "2b77df937f162a7b3563a7272a9e7b609a8633bd3961e25c1993fe4a9786852d",
+      "result": "cb39a3a006de10c1c97daffedbc184d136a827f4c722bc67007a3f3bce10bc7f",
+      "edits": [
+        [
+          12,
+          1,
+          [
+            "<section class=\"panel\" id=\"panel-model\" hidden><h2>Charakter in jeder Ebene.</h2><label class=\"check\" id=\"aerial-setting\"><input type=\"checkbox\" data-setting=\"aerialColour\" checked> Luftbildfarben in der 3D-Vorschau</label><small id=\"aerial-status\"></small><label for=\"city-surface\">Stadtoberfläche<select id=\"city-surface\" data-setting=\"surfaceMode\"><option value=\"official\">Amtliche Flächen zuerst · Standard</option><option value=\"classic\">Klassisches Kartenrelief</option></select></label><div class=\"section-title\"><h3>Physische Größe</h3></div><div class=\"field-grid\"><label>Kartenbreite<span class=\"unit-input\"><input data-setting=\"modelWidth\" type=\"number\" value=\"180\" min=\"30\" max=\"600\" step=\"5\"><em>mm</em></span></label><label>Bodenstärke<span class=\"unit-input\"><input data-setting=\"base\" type=\"number\" value=\"3\" min=\"1\" max=\"15\" step=\"0.5\"><em>mm</em></span></label></div><p class=\"hint\">Die Höhe folgt dem geografischen Seitenverhältnis.</p><div class=\"callout\"><strong>Gebäudedetails automatisch</strong><p>Fehlende Höhen bleiben als Schätzung gekennzeichnet.</p></div><div class=\"field-grid\"><label>Rahmenbreite<input data-setting=\"frame\" id=\"frame-width\" type=\"number\" min=\"0\" max=\"15\" step=\"0.5\" value=\"2\"></label></div><label>Geländeglättung<select id=\"terrain-smooth\" data-setting=\"terrainSmooth\"><option value=\"soft\">Sanft · Standard</option></select></label><p class=\"hint\">Glättet nur den Untergrund.</p><div class=\"section-title\"><h3>Straßen und Wege</h3></div><label>Straßenprofil<select id=\"road-mode\" data-setting=\"roadMode\"><option value=\"raised\">Erhaben</option><option value=\"engraved\">Eingraviert</option></select></label><label>Straßenverlauf<select id=\"street-curve\" data-setting=\"streetCurve\"><option value=\"mapped\">Kartierte Stützpunkte</option><option value=\"soft\">Weiche Kurven</option></select></label><div class=\"control\"><label for=\"road-relief\">Profilhöhe / -tiefe <output data-output=\"roadRelief\">0,2 mm</output></label><input id=\"road-relief\" data-setting=\"roadRelief\" type=\"range\" min=\"0\" max=\"1\" step=\"0.05\" value=\"0.2\"><small>Modellmaß in mm.</small></div><div class=\"section-title\"><h3>Gewässer und Grünflächen</h3></div><label>Gewässerprofil<select data-setting=\"waterMode\"><option value=\"engraved\">Eingraviert</option></select></label><div class=\"control\"><label>Gewässerhöhe / -tiefe</label><input id=\"water-profile\" data-setting=\"waterDepth\" type=\"range\" min=\"0\" max=\"2\" step=\"0.05\" value=\"0.5\"></div><div class=\"control\"><label>Grünflächen anheben</label><input id=\"green-profile\" data-setting=\"greenRelief\" type=\"range\" min=\"0\" max=\"0.6\" step=\"0.05\" value=\"0.1\"></div><details id=\"model-advanced\"><summary>Gelände anpassen</summary><input id=\"terrain-factor\" data-setting=\"terrainFactor\" type=\"range\" min=\"0\" max=\"8\" step=\"0.1\" value=\"1\"></details><div class=\"section-title\"><h3>Vorhandene Wahrzeichen</h3></div><p class=\"hint\">Die Markierung verändert nur die Vorschaufarbe.</p><div class=\"landmarks\" id=\"landmark-list\">Keine Kartendaten in dieser Testansicht.</div><label>Gebäudedetails<select id=\"architecture-mode\" data-setting=\"architectureMode\"><option value=\"context\">Kartierte Formen + Schätzung</option></select></label></section>"
+          ]
+        ]
+      ]
+    }
+  }
+}
