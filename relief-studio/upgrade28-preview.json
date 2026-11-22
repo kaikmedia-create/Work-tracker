@@ -1,0 +1,71 @@
+{
+  "version": "28-preview-1",
+  "changes": {
+    "public/core.js": {
+      "base": "c463ea000f0d1ef5afd8ecb416ada16ee8a5a5c8d8ec78fba36417c137ab5588",
+      "result": "ddda26d7cdc02b14ae359df26d669e10649478747518d9991f021a26d480f090",
+      "edits": [
+        [
+          328,
+          0,
+          [
+            " // Poster base layers are always enabled, including restored settings and imported projects.",
+            " if(s.mode==='poster'){s.showBuildings=true;s.showLabels=true;}"
+          ]
+        ]
+      ]
+    },
+    "public/app.js": {
+      "base": "57e6b4e312d27e37f943c285ca36bf919b7af6dbbec06d28f248bc0d159f7e3d",
+      "result": "19788bfe5b6e446f62e6843732d39440c01152350dc701e92ff6ac821da13530",
+      "edits": [
+        [
+          96,
+          1,
+          [
+            " if(mode==='model'&&previous!=='model')mesh=null;settings.mode=mode;if(mode==='poster'){settings.showBuildings=true;settings.showLabels=true;}started=true;document.querySelector('.main').prepend($('notice'));document.body.dataset.mode=mode;$('welcome').hidden=true;document.querySelector('.workspace').hidden=false;"
+          ]
+        ],
+        [
+          268,
+          1,
+          [
+            "  // Fit the complete geographic selection into the actual viewport, not a canvas-sized parent.",
+            "  if(!target.clientWidth||!target.clientHeight)return;",
+            "  const cs=getComputedStyle(target),padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);",
+            "  const maxW=Math.max(1,target.clientWidth-padX-2),maxH=Math.max(1,target.clientHeight-padY-2);",
+            "  const factor=Math.min(maxW/physicalW,maxH/physicalH),dpr=Math.min(devicePixelRatio||1,2);"
+          ]
+        ]
+      ]
+    },
+    "public/index.html": {
+      "base": "f5b633a79c8cbd5a136a110d687f8d337256b05fdce19cbe72ae3139dba3736c",
+      "result": "5ed53b6dcf153e8fcffa10b9919f626b9365fdfa5c52e4945dea296a14dace72",
+      "edits": [
+        [
+          44,
+          1,
+          [
+            "<button class=\"primary full large\" id=\"load-data\">Karte erstellen <span>→</span></button><label class=\"check minor\"><input id=\"force-refresh\" type=\"checkbox\"/> Kartendaten erneut abrufen</label>"
+          ]
+        ]
+      ]
+    }
+  },
+  "sourceChanges": {
+    "tests/studio-simple.test.mjs": {
+      "base": "cab8a3aa1e36def73d943779985c2dfb5d7a88e58c6362368966c9fdd5812d62",
+      "result": "01b60152489feecf487045c0bead513f7b6d01a6c8b67d2be4b332726baaac84",
+      "edits": [
+        [
+          22,
+          1,
+          [
+            "  assert.ok(files['public/style.css'].includes('RELIEF_SIMPLE_CSS_V2'));"
+          ]
+        ]
+      ]
+    }
+  }
+}

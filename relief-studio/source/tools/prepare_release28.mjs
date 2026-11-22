@@ -59,7 +59,8 @@ const laterPatches = [
   ['upgrade28-hybrid.json', '28-hybrid-1', null],
   ['upgrade28-official.json', '28-official-1', null],
   ['upgrade28-bergen.json', '28-bergen-1', 'public/architecture.js'],
-  ['upgrade28-cleanup.json', '28-clean-1', 'public/architecture.js,public/app.js']
+  ['upgrade28-cleanup.json', '28-clean-1', 'public/architecture.js,public/app.js'],
+  ['upgrade28-preview.json', '28-preview-1', 'public/core.js,public/app.js,public/index.html']
 ];
 for (const [file, version, onlyTarget] of laterPatches) {
   const patch = await readPatch(file);
@@ -95,7 +96,7 @@ for (const [name, chain] of chains) {
 const cssName = 'public/style.css';
 const cssPath = resolve(root, cssName);
 const oldCSS = await readFile(cssPath, 'utf8');
-const styled = applyUX29({[cssName]: unapplyUX29(cssName, oldCSS)})[cssName];
+const styled = applyUX29({[cssName]: unapplyUX29(cssName, removeLegacySimpleStudio(cssName, oldCSS))})[cssName];
 if (styled !== oldCSS) planned.push({path: cssPath, value: styled});
 
 for (const {path, value} of planned) {

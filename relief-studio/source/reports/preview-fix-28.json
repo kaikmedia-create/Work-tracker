@@ -1,0 +1,68 @@
+{
+  "release": "28-preview-1",
+  "date": "2026-11-22",
+  "baseCommit": "1a52122e4c36ffcfd869f0ee93d4774fe2ca4394",
+  "scope": "relief-studio/ only",
+  "regression": {
+    "command": "env -u CI -u RELIEF_BROWSER npm test",
+    "passed": 455,
+    "failed": 0,
+    "skipped": 3
+  },
+  "uiComponents": {
+    "passed": 48,
+    "total": 48
+  },
+  "posterApplication": {
+    "passed": 38,
+    "total": 38
+  },
+  "previewFit": {
+    "passed": 63,
+    "total": 63,
+    "uncaughtErrors": [],
+    "windowWidths": [
+      390,
+      768,
+      1024,
+      1366,
+      1728,
+      1920,
+      2560
+    ],
+    "touchViewports": [
+      [
+        390,
+        844
+      ],
+      [
+        844,
+        390
+      ]
+    ],
+    "cornerPixelAssertions": true
+  },
+  "freshSource": {
+    "firstPrepareChanges": 34,
+    "secondPrepareChanges": 0,
+    "newUnitTestsPassed": 9,
+    "browserChecksPassed": 63,
+    "previewSourceParityFiles": 10
+  },
+  "externalIntegrationAttempt": {
+    "status": "blocked-before-assertions",
+    "test": "official-browser.test.mjs",
+    "reason": "npm install playwright@1.57.0 could not complete; network dependency unavailable"
+  },
+  "limitations": [
+    "Synthetic test maps, no live map provider validation",
+    "No completed native official 3D browser/export test",
+    "No external Manifold kernel test"
+  ],
+  "unchanged": [
+    "All four road thickness controls, values, ranges and calculations",
+    "Selected geographic bounds",
+    "3D geometry and export engine",
+    "Individual marker choices and overlap handling"
+  ]
+}

@@ -38,7 +38,6 @@ export function installSimpleStudio(doc = document) {
   updateLabels();
   retireShortcuts();
   configureProjectMenu();
-  organizePlace();
   organizeModel();
   organizeStyle();
   organizeTypography();
@@ -122,11 +121,6 @@ export function installSimpleStudio(doc = document) {
     }
   }
 
-  function organizePlace() {
-    const place = $('#panel-place');
-    if (place) disclosure(place, 'simple-place-more', 'Kartendaten', [field('#force-refresh')]);
-  }
-
   function organizeModel() {
     const model = $('#panel-model');
     if (model) {
@@ -169,6 +163,8 @@ export function installSimpleStudio(doc = document) {
       const buildings = $('[data-setting="showBuildings"]')?.closest('label');
       const labels = $('[data-setting="showLabels"]')?.closest('label');
       const heading = posterDetails.querySelector(':scope > .section-title');
+      // Core settings keep these layers on, including old projects with false values.
+      for (const node of [heading, buildings, labels]) node?.classList.add('simple-retired');
       rest(posterDetails, 'simple-style-more', 'Orte, Ebenen & eigene Farben', [heading, buildings, labels]);
     }
   }
@@ -197,7 +193,7 @@ export function installSimpleStudio(doc = document) {
 }
 
 export const simpleCSS = `
-/* RELIEF_SIMPLE_CSS_V1 — editor chrome only; never select canvas, SVG or rendered map paths. */
+/* RELIEF_SIMPLE_CSS_V2 — editor chrome only; never select canvas, SVG or rendered map paths. */
 body.studio-simple{--paper:#f6f5f1;--surface:#fff;--ink:#26332d;--muted:#6c756f;--line:#e3e6e0;--accent:#334f40;background:var(--paper);color:var(--ink)}
 .studio-simple .simple-retired{display:none!important}
 .studio-simple .topbar{height:72px;background:#fff;padding:0 28px;gap:16px}
@@ -271,8 +267,10 @@ body.studio-simple{--paper:#f6f5f1;--surface:#fff;--ink:#26332d;--muted:#6c756f;
 .studio-simple .step-navigation button{min-height:44px;font-size:12px}
 .studio-simple .primary{background:var(--accent);border-color:var(--accent);border-radius:8px}
 .studio-simple .export-types button{min-height:64px;border-radius:10px}
+.studio-simple .design-view{position:absolute;inset:0;min-width:0;min-height:0;padding:20px 20px 40px}
+.studio-simple .notice{flex-shrink:0}
 @media(min-width:761px){
- .studio-simple .workspace{grid-template-columns:minmax(0,1fr) 360px;height:calc(100dvh - 72px);min-height:480px}
+ .studio-simple .workspace{grid-template-columns:minmax(0,1fr) 360px;height:calc(100dvh - 72px);min-height:0}
  .studio-simple .workspace > .main{grid-column:1;grid-row:1;min-width:0}
  .studio-simple .workspace > .sidebar{grid-column:2;grid-row:1;border-right:0;border-left:1px solid var(--line);min-width:0}
  .studio-simple .workspace.sidebar-collapsed{grid-template-columns:minmax(0,1fr) 0!important}
@@ -298,12 +296,13 @@ body.studio-simple{--paper:#f6f5f1;--surface:#fff;--ink:#26332d;--muted:#6c756f;
  .studio-simple .sidebar-intro{padding:16px 20px}
  .studio-simple .panel{padding:20px}
  .studio-simple .main{padding:16px}
+ .studio-simple .design-view{padding:12px 12px 40px}
  .studio-simple .panel input:not([type=range]):not([type=checkbox]):not([type=color]),.studio-simple .panel select{font-size:16px;min-height:44px}
  .studio-simple .simple-details > summary{min-height:48px}
 }
 @media(prefers-reduced-motion:reduce){.studio-simple button{transition:none}.studio-simple .mode-card:hover{transform:none}}
 `;
-const jsSuffix = '\n/* RELIEF_SIMPLE_APP_V2 */\n;(' + installSimpleStudio.toString() + ')();\n';
+const jsSuffix = '\n/* RELIEF_SIMPLE_APP_V3 */\n;(' + installSimpleStudio.toString() + ')();\n';
 const cssSuffix = '\n' + simpleCSS;
 const suffixes = { 'public/app.js': jsSuffix, 'public/style.css': cssSuffix };
 const layerMarker = name => name.endsWith('.js') ? 'RELIEF_SIMPLE_APP_' : 'RELIEF_SIMPLE_CSS_';
