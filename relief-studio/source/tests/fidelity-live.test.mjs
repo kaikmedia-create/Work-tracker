@@ -1,20 +1,53 @@
+import './fidelity.test.mjs';
+/** Live integration is deliberately opt-in locally, mandatory on CI. Network errors fail, never skip. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toUTM,parseCityGML} from '../public/official-geometry.mjs';
-import {readLimited,readGMLZip} from '../public/official-archive.mjs';
-import {LGL} from '../public/official-sources.mjs';
-import {inspectCatalog} from './fidelity-catalog-probe.mjs';
-const endpoint='https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_INSP_BW_Gebauede_3D_LoD2';
-test('live official transport investigation; native roof surfaces required',{skip:!process.env.CI&&process.env.RELIEF_NETWORK_TESTS!=='1',timeout:180000},async()=>{
- await inspectCatalog();
- const bounds=[8.6764,49.5454,8.6787,49.5471],a=toUTM(...bounds.slice(0,2)),b=toUTM(...bounds.slice(2)),url=new URL(endpoint);
- url.search=new URLSearchParams({SERVICE:'WFS',VERSION:'2.0.0',REQUEST:'GetFeature',TYPENAMES:'bldg:Building',COUNT:'100',STARTINDEX:'0',SRSNAME:'urn:ogc:def:crs:EPSG::25832',BBOX:[a[0]-3,a[1]-3,b[0]+3,b[1]+3].join(',')+',urn:ogc:def:crs:EPSG::25832'}).toString();
- const r=await fetch(url,{signal:AbortSignal.timeout(55000),headers:{Origin:'https://kaikmedia-create.github.io'}}),raw=await readLimited(r,12000000),text=new TextDecoder().decode(raw);
- console.log('FIDELITY_WFS_FULL',JSON.stringify({url:String(url),status:r.status,cors:r.headers.get('access-control-allow-origin'),bytes:raw.length,root:text.match(/<wfs:FeatureCollection[^>]*>/)?.[0],lod1:(text.match(/lod1Solid/g)||[]).length,lod2:(text.match(/lod2Solid/g)||[]).length,roof:(text.match(/RoofSurface/g)||[]).length,wall:(text.match(/WallSurface/g)||[]).length,ground:(text.match(/GroundSurface/g)||[]).length}));
- assert.match(text,/FeatureCollection/);
- const archive='https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_475_5488_2_bw.zip';
- const response=await fetch(archive,{signal:AbortSignal.timeout(55000),headers:{Origin:'https://kaikmedia-create.github.io'}}),zip=await readLimited(response,40000000);
- const models=[],rejected=[];for(const f of await readGMLZip(zip)){const parsed=parseCityGML(f.text,{...LGL,url:archive,file:f.name},bounds);models.push(...parsed.models);rejected.push(...parsed.rejected);}
- console.log('FIDELITY_ARCHIVE',JSON.stringify({url:archive,status:response.status,cors:response.headers.get('access-control-allow-origin'),bytes:zip.length,models:models.length,rejected}));
- assert(models.length>=6,'Native archive must supply the actual Windeck roof/wall geometry');
+import {readFile,mkdtemp,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+import {loadOfficial} from '../public/official-sources.mjs';
+import {validateSolid} from '../public/official-geometry.mjs';
+import {buildOfficial} from '../public/official-engine.mjs';
+import {model3mf} from '../public/official-export.mjs';
+import '../public/core.js';import '../public/architecture.js';
+const R=globalThis.RS,skip=!process.env.CI&&process.env.RELIEF_NETWORK_TESTS!=='1';
+const areas=[
+ ['Windeck',[8.6764,49.5454,8.6787,49.5471],6],
+ ['Wachenburg',[8.684,49.5485,8.687,49.5507],11],
+ ['Heidelberg Schloss',[8.713,49.408,8.718,49.412],1],
+ ['Heidelberg Altstadt / komplexe Dächer',[8.704,49.410,8.710,49.4145],10],
+ ['Weinheim Wohngebiet',[8.654,49.549,8.659,49.552],5]
+];
+let kernelPromise;
+async function kernel(){return kernelPromise??=(async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'rs-fidelity-kernel-'));
+ for(const [name,hash]of [['manifold.js','ca3c8a88df63bb3083013d1eb7f700bf23216594f6e98a2566e34f55d7341ce8'],['manifold.wasm','73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c']]){
+  const r=await fetch('https://cdn.jsdelivr.net/npm/manifold-3d@3.5.4/'+name,{signal:AbortSignal.timeout(30000)});assert(r.ok);const b=Buffer.from(await r.arrayBuffer());assert.equal(createHash('sha256').update(b).digest('hex'),hash);await writeFile(join(dir,name),b);
+ }
+ await writeFile(join(dir,'package.json'),'{"type":"module"}');const {default:Module}=await import(pathToFileURL(join(dir,'manifold.js'))),lib=await Module({wasmBinary:await readFile(join(dir,'manifold.wasm'))});lib.setup();return lib;
+})();}
+for(const [name,bounds,minimum]of areas)test('fidelity live: '+name,{skip,timeout:140000},async()=>{
+ const start=performance.now(),headers=[];
+ const pack=await loadOfficial(bounds,{fetcher:async(url,options)=>{
+  if(new URL(url).protocol==='file:')return new Response(await readFile(url));
+  const r=await fetch(url,options);headers.push({url:String(url),status:r.status,cors:r.headers.get('access-control-allow-origin')});return r;
+ }});
+ const acquisitionMs=Math.round(performance.now()-start),live=pack.reports.find(r=>r.transport==='wfs-citygml');
+ console.log('FIDELITY_ACQUISITION',JSON.stringify({name,bounds,acquisitionMs,models:pack.models.length,rejected:pack.rejected.length,reports:pack.reports,coverage:pack.coverage,headers}));
+ assert(live&&live.pages>0,'Live source must actually respond, not only prepared fallback');assert.equal(live.queryComplete,true,JSON.stringify(live));
+ assert(pack.models.length>=minimum,JSON.stringify({name,models:pack.models.length,rejected:pack.rejected.slice(0,8)}));for(const model of pack.models)validateSolid(model);
+ assert(headers.every(h=>h.status===200&&h.cors==='*'),'Direct browser transport must be CORS-readable');
+ // Deliberately analytic sloping terrain: this isolates source shells, clipping and
+ // printable topology; it is NOT presented as a real DGM or an architectural visual acceptance.
+ const data={bounds,buildings:[],roads:[],water:[],parks:[],trees:[],landmarks:[],terrain:{cols:2,rows:2,values:[100,100.3,100.2,100.5]},officialInput:pack};
+ const settings=R.cleanSettings({mode:'model',modelWidth:180,resolution:65,frame:1,roadRelief:0});
+ const before=JSON.stringify(pack.models),t=performance.now(),mesh=await buildOfficial(R,data,settings,{kernelLoader:kernel});
+ assert.equal(JSON.stringify(pack.models),before,'No source coordinate may be modified');
+ assert.equal(mesh.officialAudit.printTopology.status,'passed',JSON.stringify(mesh.officialAudit.printTopology));
+ assert.equal(mesh.officialPlacement.length,pack.models.length);
+ const stl=R.stl(mesh);assert.equal(new DataView(stl).getUint32(80,true),mesh.indices.length/3);
+ const archive=Buffer.from(await model3mf(R,mesh,name).arrayBuffer());assert(archive.includes(Buffer.from('rs-print-audit-1')));assert(archive.includes(Buffer.from('Metadata/sources.json')));
+ console.log('FIDELITY_PRINT',JSON.stringify({name,buildAndExportMs:Math.round(performance.now()-t),models:pack.models.length,triangles:mesh.indices.length/3,stlBytes:stl.byteLength,threeMFBytes:archive.length,topology:mesh.officialAudit.printTopology,scale:mesh.officialAudit.printResolution.scaleDenominator,undersized:mesh.officialAudit.printResolution.undersizedBuildings.length,terrain:'analytic slope, not surveyed'}));
 });
