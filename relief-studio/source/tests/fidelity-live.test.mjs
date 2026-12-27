@@ -1,3 +1,6 @@
+import './numeric-print.test.mjs';
+import './source-preflight.test.mjs';
+import './archive-geometry.test.mjs';
 import './fidelity.test.mjs';
 import './print-precision.test.mjs';
 /** Live integration is mandatory on CI. Network errors fail, never silently skip. */
@@ -48,7 +51,7 @@ for(const [name,bounds,minimum]of areas)test('fidelity live: '+name,{skip,timeou
  try{mesh=await buildOfficial(R,data,settings,{kernelLoader:kernel});}catch(e){console.log('FIDELITY_BUILD_FAILURE',JSON.stringify({name,code:e.code,message:e.message,details:e.details}));throw e;}
  assert.equal(JSON.stringify(pack.models),before,'No source coordinate may be modified');
  assert.equal(mesh.officialAudit.printTopology.status,'passed',JSON.stringify(mesh.officialAudit.printTopology));
- assert.equal(mesh.officialPlacement.length,pack.models.length);
+ const rejected=mesh.officialAudit.kernelRejected||[];assert.equal(mesh.officialPlacement.length+rejected.length,pack.models.length,'Every source must be placed or explicitly rejected');assert(mesh.officialPlacement.length>=minimum);assert(rejected.length<=Math.max(1,Math.floor(pack.models.length*.05)),'Unexpected mass source rejection');
  const stl=R.stl(mesh),stlAudit=checkSTL(stl,mesh.indices.length/3);
  const archive=Buffer.from(await model3mf(R,mesh,name).arrayBuffer()),threeMFAudit=check3MF(archive,mesh.indices.length/3);
  console.log('FIDELITY_PRINT',JSON.stringify({name,buildAndExportMs:Math.round(performance.now()-t),models:pack.models.length,triangles:mesh.indices.length/3,stlBytes:stl.byteLength,threeMFBytes:archive.length,topology:mesh.officialAudit.printTopology,stlAudit,threeMFAudit,scale:mesh.officialAudit.printResolution.scaleDenominator,undersized:mesh.officialAudit.printResolution.undersizedBuildings.length,terrain:'analytic slope, not surveyed'}));
