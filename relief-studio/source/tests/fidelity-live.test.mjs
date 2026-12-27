@@ -1,5 +1,6 @@
 import './fidelity.test.mjs';
-/** Live integration is deliberately opt-in locally, mandatory on CI. Network errors fail, never skip. */
+import './print-precision.test.mjs';
+/** Live integration is mandatory on CI. Network errors fail, never silently skip. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,writeFile} from 'node:fs/promises';
@@ -11,6 +12,7 @@ import {loadOfficial} from '../public/official-sources.mjs';
 import {validateSolid} from '../public/official-geometry.mjs';
 import {buildOfficial} from '../public/official-engine.mjs';
 import {model3mf} from '../public/official-export.mjs';
+import {checkSTL,check3MF} from './export-roundtrip.mjs';
 import '../public/core.js';import '../public/architecture.js';
 const R=globalThis.RS,skip=!process.env.CI&&process.env.RELIEF_NETWORK_TESTS!=='1';
 const areas=[
@@ -39,15 +41,15 @@ for(const [name,bounds,minimum]of areas)test('fidelity live: '+name,{skip,timeou
  assert(live&&live.pages>0,'Live source must actually respond, not only prepared fallback');assert.equal(live.queryComplete,true,JSON.stringify(live));
  assert(pack.models.length>=minimum,JSON.stringify({name,models:pack.models.length,rejected:pack.rejected.slice(0,8)}));for(const model of pack.models)validateSolid(model);
  assert(headers.every(h=>h.status===200&&h.cors==='*'),'Direct browser transport must be CORS-readable');
- // Deliberately analytic sloping terrain: this isolates source shells, clipping and
- // printable topology; it is NOT presented as a real DGM or an architectural visual acceptance.
+ // Analytic slope isolates shell/clipping topology. This is not a real DGM acceptance.
  const data={bounds,buildings:[],roads:[],water:[],parks:[],trees:[],landmarks:[],terrain:{cols:2,rows:2,values:[100,100.3,100.2,100.5]},officialInput:pack};
  const settings=R.cleanSettings({mode:'model',modelWidth:180,resolution:65,frame:1,roadRelief:0});
- const before=JSON.stringify(pack.models),t=performance.now(),mesh=await buildOfficial(R,data,settings,{kernelLoader:kernel});
+ const before=JSON.stringify(pack.models),t=performance.now();let mesh;
+ try{mesh=await buildOfficial(R,data,settings,{kernelLoader:kernel});}catch(e){console.log('FIDELITY_BUILD_FAILURE',JSON.stringify({name,code:e.code,message:e.message,details:e.details}));throw e;}
  assert.equal(JSON.stringify(pack.models),before,'No source coordinate may be modified');
  assert.equal(mesh.officialAudit.printTopology.status,'passed',JSON.stringify(mesh.officialAudit.printTopology));
  assert.equal(mesh.officialPlacement.length,pack.models.length);
- const stl=R.stl(mesh);assert.equal(new DataView(stl).getUint32(80,true),mesh.indices.length/3);
- const archive=Buffer.from(await model3mf(R,mesh,name).arrayBuffer());assert(archive.includes(Buffer.from('rs-print-audit-1')));assert(archive.includes(Buffer.from('Metadata/sources.json')));
- console.log('FIDELITY_PRINT',JSON.stringify({name,buildAndExportMs:Math.round(performance.now()-t),models:pack.models.length,triangles:mesh.indices.length/3,stlBytes:stl.byteLength,threeMFBytes:archive.length,topology:mesh.officialAudit.printTopology,scale:mesh.officialAudit.printResolution.scaleDenominator,undersized:mesh.officialAudit.printResolution.undersizedBuildings.length,terrain:'analytic slope, not surveyed'}));
+ const stl=R.stl(mesh),stlAudit=checkSTL(stl,mesh.indices.length/3);
+ const archive=Buffer.from(await model3mf(R,mesh,name).arrayBuffer()),threeMFAudit=check3MF(archive,mesh.indices.length/3);
+ console.log('FIDELITY_PRINT',JSON.stringify({name,buildAndExportMs:Math.round(performance.now()-t),models:pack.models.length,triangles:mesh.indices.length/3,stlBytes:stl.byteLength,threeMFBytes:archive.length,topology:mesh.officialAudit.printTopology,stlAudit,threeMFAudit,scale:mesh.officialAudit.printResolution.scaleDenominator,undersized:mesh.officialAudit.printResolution.undersizedBuildings.length,terrain:'analytic slope, not surveyed'}));
 });
