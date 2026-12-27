@@ -4,7 +4,9 @@ import {applySimpleStudio, unapplySimpleStudio} from './studio-simple.mjs?v=28-p
 import {applyFidelity,unapplyFidelity} from './fidelity-layer.mjs?v=28-fidelity-1';
 import {applyLaunch,unapplyLaunch} from './launch-layer.mjs?v=28-fidelity-2';
 export function applyUX29(files) {
- const updated=applyLaunch(applyFidelity(applySimpleStudio(applyBase({...files}))));
+ // Strip our outer layer before asking older suffix-based layers to reapply.
+ const base=Object.fromEntries(Object.entries(files).map(([name,source])=>[name,unapplyLaunch(name,source)]));
+ const updated=applyLaunch(applyFidelity(applySimpleStudio(applyBase(base))));
  return Object.assign(files,updated);
 }
 export function unapplyUX29(name,source) {

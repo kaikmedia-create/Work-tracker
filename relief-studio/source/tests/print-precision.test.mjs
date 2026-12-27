@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inspectPrintMesh} from '../public/official-print.mjs';
 import {compactExactMesh} from '../public/official-topology.mjs';
+import './launch-geometry.test.mjs';
 const faces=[0,3,2,0,2,1,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7,4,5,6,4,6,7];
 function cube(x=0,y=0,z=0,width=1){return {vertices:Float32Array.from([[x,y,z],[x+width,y,z],[x+width,y+1,z],[x,y+1,z],[x,y,z+1],[x+width,y,z+1],[x+width,y+1,z+1],[x,y+1,z+1]].flat()),indices:Uint32Array.from(faces)};}
 test('print precision: a closed sub-quantization edge is not rounded away',()=>{

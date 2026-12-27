@@ -8,6 +8,7 @@ import {validateSolid,sourceError} from './official-geometry.mjs';
 import {readLimited} from './official-archive.mjs';
 import {selectOfficial} from './official-sources.mjs';
 import {buildBuildingEvidence} from './official-evidence.mjs';
+import {finalizePrintBody} from './official-finalize.mjs';
 let kernel;
 const vendor='https://cdn.jsdelivr.net/npm/manifold-3d@3.5.4/';
 const hashes={js:'ca3c8a88df63bb3083013d1eb7f700bf23216594f6e98a2566e34f55d7341ce8',wasm:'73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c'};
@@ -193,9 +194,9 @@ export async function unionOfficial(R,data,s,base,models,lib,{signal}={}){
   if(batch.length){const next=keep(lib.Manifold.union([result,...batch]));drop(result);for(const m of batch)drop(m);result=next;}
   if(result.status()!=='NoError'||!(result.volume()>0))throw sourceError('Amtliches Gesamtmodell ist nicht druckbar.','OFFICIAL_BOOLEAN');
   const joined=recoverPrintConnectivity(lib,result,w,h,{signal,progress:p=>R.meshProgress?.(p)});if(joined.result!==result){const next=keep(joined.result);drop(result);result=next;}const printSupportAudit=joined.audit;
-  const out=result.getMesh(),vertices=new Float32Array(out.numVert*3),classes=new Uint8Array(out.numVert);let zmax=0;
-  for(let i=0;i<out.numVert;i++){const p=i*out.numProp;vertices.set(out.vertProperties.slice(p,p+3),i*3);classes[i]=Math.round(R.clamp(out.vertProperties[p+3]||0,0,7));zmax=Math.max(zmax,vertices[i*3+2]);}
-  return {...base,vertices,classes,indices:Uint32Array.from(out.triVerts),zmax,landFaces:undefined,preview:undefined,kind:'architecture',officialPlacement:audit,printSupportAudit,booleanKernel:'Manifold 3.5.4; SHA-256 pinned',buildingCount:base.buildingCount+audit.length};
+  const finalized=finalizePrintBody(result,{signal}),{vertices,classes,indices}=finalized.mesh;let zmax=0;
+  printSupportAudit.push(...finalized.audit);for(let i=2;i<vertices.length;i+=3)zmax=Math.max(zmax,vertices[i]);
+  return {...base,vertices,classes,indices,zmax,landFaces:undefined,preview:undefined,kind:'architecture',officialPlacement:audit,printSupportAudit,booleanKernel:'Manifold 3.5.4; SHA-256 pinned',buildingCount:base.buildingCount+audit.length};
  }finally{for(const b of alive)b.delete();}
 }
 export async function buildOfficial(R,data,settings,{signal=AbortSignal.timeout(90000),loader,server=false,kernelLoader=loadKernel}={}){
