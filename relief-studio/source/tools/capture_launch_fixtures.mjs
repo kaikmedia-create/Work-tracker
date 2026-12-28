@@ -4,11 +4,17 @@ import {parseCityGML} from '../public/official-geometry.mjs';import {readLimited
 const dir='test-artifacts/sources';await mkdir(dir,{recursive:true});
 const areas=[['windeck',[8.6764,49.5454,8.6787,49.5471],['475_5488']],['wachenburg',[8.684,49.5485,8.687,49.5507],['477_5488']],['heidelberg-schloss',[8.713,49.408,8.718,49.412],['479_5472']],['heidelberg-altstadt',[8.704,49.410,8.710,49.4145],['477_5472']],['weinheim-wohngebiet',[8.654,49.549,8.659,49.552],['473_5488','475_5488']]];
 const archives=new Map(),reports=[];
+const strictHealth=process.env.RELIEF_NETWORK_TESTS==='1';
+let probeUnavailable=false;
 for(const [name,bounds]of areas){
- const pack=await loadOfficial(bounds,{fetcher:async(url,options)=>new URL(url).protocol==='file:'?new Response(await readFile(url)):fetch(url,options)});
+ if(probeUnavailable&&!strictHealth){console.log('LAUNCH_WFS_NOT_REQUESTED',JSON.stringify({name,reason:'First provider probe unavailable; no additional automatic requests. Run npm run test:network for strict five-area health.'}));continue;}
+ const pack=await loadOfficial(bounds,{signal:AbortSignal.timeout(strictHealth?65000:15000),fetcher:async(url,options)=>new URL(url).protocol==='file:'?new Response(await readFile(url)):fetch(url,options)});
  await writeFile(join(dir,name+'-wfs.json.gz'),gzipSync(JSON.stringify(pack)));
  console.log('LAUNCH_WFS_CAPTURE',JSON.stringify({name,models:pack.models.length,rejected:pack.rejected.length,reports:pack.reports}));
- if(!pack.reports.some(r=>r.transport==='wfs-citygml'&&r.queryComplete))process.exitCode=1;
+ if(!pack.reports.some(r=>r.transport==='wfs-citygml'&&r.queryComplete)){
+  probeUnavailable=true;if(strictHealth)process.exitCode=1;
+  console.log('::warning::LGL WFS probe unavailable. This is not a successful live acquisition. Native archive and export acceptance remain mandatory; npm run test:network preserves strict health failures.');
+ }
 }
 for(const tile of [...new Set(areas.flatMap(a=>a[2]))]){
  const url=`https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_${tile}_2_bw.zip`,start=performance.now();

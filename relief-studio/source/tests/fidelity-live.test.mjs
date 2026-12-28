@@ -3,7 +3,9 @@ import './source-preflight.test.mjs';
 import './archive-geometry.test.mjs';
 import './fidelity.test.mjs';
 import './print-precision.test.mjs';
-/** Live integration is mandatory on CI. Network errors fail, never silently skip. */
+/** Strict upstream-health suite: npm run test:network. Provider outages fail
+ * that explicit command. CI release gates independently download native official
+ * archives and audit the complete geometry/export path for all five areas. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,writeFile} from 'node:fs/promises';
@@ -17,7 +19,7 @@ import {buildOfficial} from '../public/official-engine.mjs';
 import {model3mf} from '../public/official-export.mjs';
 import {checkSTL,check3MF} from './export-roundtrip.mjs';
 import '../public/core.js';import '../public/architecture.js';
-const R=globalThis.RS,skip=!process.env.CI&&process.env.RELIEF_NETWORK_TESTS!=='1';
+const R=globalThis.RS,skip=process.env.RELIEF_NETWORK_TESTS!=='1';
 const areas=[
  ['Windeck',[8.6764,49.5454,8.6787,49.5471],6],
  ['Wachenburg',[8.684,49.5485,8.687,49.5507],11],
