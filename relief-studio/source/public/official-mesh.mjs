@@ -8,6 +8,7 @@ import {validateSolid,sourceError} from './official-geometry.mjs';
 import {readLimited} from './official-archive.mjs';
 import {selectOfficial} from './official-sources.mjs';
 import {buildBuildingEvidence} from './official-evidence.mjs';
+import {finalizePrintBody} from './official-finalize.mjs';
 let kernel;
 const vendor='https://cdn.jsdelivr.net/npm/manifold-3d@3.5.4/';
 const hashes={js:'ca3c8a88df63bb3083013d1eb7f700bf23216594f6e98a2566e34f55d7341ce8',wasm:'73e3b419ad31294f6b1cc478173944e50efc4a34bfdeeff0107bdfc12975f11c'};
@@ -78,6 +79,42 @@ function foundation(lib,vertices,triangle){
  if(Math.abs(cross)<1e-12)return null;if(cross<0)top.reverse();
  const v=Float32Array.from([...top.map(p=>[p[0],p[1],.02]),...top.map(p=>[p[0],p[1],p[2]+.001])].flat()),ix=[2,1,0,3,4,5,0,1,4,0,4,3,1,2,5,1,5,4,2,0,3,2,3,5];return makeBody(lib,v,ix);
 }
+/** Reuse identical placement for preflight and union. No source array is changed. */
+function placementContext(R,data,s){
+ const info=R.boundsInfo(data.bounds),w=s.modelWidth,h=w*info.h/info.w,scale=w/info.w,ground=R.architecture.smoothTerrainGrid(data.terrain,s.terrainSmooth);let low=Infinity;for(const z of data.terrain.values)low=Math.min(low,z);
+ const terrainAt=(u,v)=>s.base+Math.max(0,R.sampleTerrain(ground,u,v)-low)*scale*s.terrainFactor;
+ return {info,w,h,scale,terrainAt};
+}
+function placedSource(R,data,context,model){
+ const {w,h,scale,terrainAt}=context;
+ const uv=R.normalized(data.bounds,model.vertices.map(p=>p.slice(0,2))),groundIDs=new Set(model.triangles.flatMap((t,i)=>model.kinds[i]==='GroundSurface'?t:[]));
+ if(!groundIDs.size)throw sourceError('Gebäudeboden fehlt.');
+ let shift=-Infinity;
+ for(const i of groundIDs){const [u,v]=uv[i];shift=Math.max(shift,terrainAt(R.clamp(u,0,1),R.clamp(v,0,1))-(model.vertices[i][2]-model.ground)*scale);}
+ const vertices=Float32Array.from(model.vertices.flatMap((p,i)=>[(uv[i][0]-.5)*w,(.5-uv[i][1])*h,shift+(p[2]-model.ground)*scale]));
+ return {vertices,shift};
+}
+/** An invalid individual source must not abort the city or erase its OSM fallback.
+ * Preflight the actual millimetre conversion before subtracting any footprints.
+ * Only known source-topology failures are isolated. Kernel, abort and programmer
+ * errors still propagate. Rejected originals remain unchanged in the source pack.
+ */
+export function preflightOfficial(R,data,s,models,lib,{signal}={}){
+ const context=placementContext(R,data,s),accepted=[],rejected=[];
+ for(const model of models){
+  signal?.throwIfAborted();validateSolid(model);const temporary=[];
+  try{
+   const {vertices}=placedSource(R,data,context,model),body=makeBody(lib,vertices,model.triangles.flat());temporary.push(body);
+   if(!(body.volume()>0))throw sourceError('Quellkörper besitzt kein positives Druckvolumen.','OFFICIAL_TOPOLOGY');
+   for(let i=0;i<model.triangles.length;i++)if(model.kinds[i]==='GroundSurface'){const f=foundation(lib,vertices,model.triangles[i]);if(f)temporary.push(f);}
+   accepted.push(model);
+  }catch(e){
+   if(e.code!=='OFFICIAL_TOPOLOGY')throw e;
+   rejected.push({id:model.id,code:e.code,stage:'print-source-preflight',reason:e.message,fallback:'Mapped footprint retained when available; otherwise explicit data gap',sourceGeometryChanged:false});
+  }finally{for(const body of temporary)body.delete();}
+ }
+ return {models:accepted,rejected};
+}
 /** Repair disconnected material, not the number of boundary shells.
  * Filter confirmed subresolution fragments before budgeting supports. Retain
  * cavity shells and the trimmed mesh throughout recovery. Source models and
@@ -114,7 +151,7 @@ export function recoverPrintConnectivity(lib,result,w,h,{signal,progress}={}){
   const baseIndex=(plate||material.slice().sort((a,b)=>b.volume-a.volume)[0]).index;
   // Negative-volume boundary shells represent cavities, not floating solids.
   // Never remove or support them, even when their absolute volume is tiny.
-  const tiny=material.filter(m=>m.index!==baseIndex&&m.volume<.02&&(m.xspan<1||m.yspan<.2));
+  const tiny=material.filter(m=>m.index!==baseIndex&&m.volume<.02&&(m.xspan<1||m.yspan<.2||m.volume<1e-10));
   const omitted=new Set(tiny.map(m=>m.index));
   audit.push(...tiny.map(m=>({kind:'omitted-subresolution-fragment',component:m.index,sourceGeometryChanged:false,volumeMm3:m.volume,xySpanMm:[m.xspan,m.yspan],reason:'Getrennter Restkörper unter 0.02 mm³; nicht druckbar. Nur Druckmesh verändert.'})));
   const floating=material.filter(m=>m.index!==baseIndex&&!omitted.has(m.index));
@@ -146,7 +183,7 @@ export function recoverPrintConnectivity(lib,result,w,h,{signal,progress}={}){
     if(![x,y,z].every(Number.isFinite)||Math.abs(x)>=w/2||Math.abs(y)>=h/2)continue;
     if(!candidate||z<candidate.z)candidate={x,y,z,area:-cross*.5};
    }
-   if(!candidate)fail('Abgetrenntes Bauteil besitzt keine tragfähige Unterseite.',{component:i});
+   if(!candidate)fail('Abgetrenntes Bauteil besitzt keine tragfähige Unterseite.',{component:i,metrics:metrics[i]});
    const {z,area}=candidate,side=Math.min(1,Math.max(.35,Math.sqrt(area)*.3)),bottom=.01,top=z+.8,edge=.001;
    if(!Number.isFinite(top)||top<=bottom+.1||top>Math.max(65,w)||side+2*edge>=Math.min(w,h))
     fail('Abgetrenntes Bauteil kann nicht innerhalb des Druckausschnitts gestützt werden.',{component:i});
@@ -170,8 +207,7 @@ export function recoverPrintConnectivity(lib,result,w,h,{signal,progress}={}){
 }
 /** Exported for deterministic geometry tests with an injected kernel. */
 export async function unionOfficial(R,data,s,base,models,lib,{signal}={}){
- const info=R.boundsInfo(data.bounds),w=s.modelWidth,h=w*info.h/info.w,scale=w/info.w,ground=R.architecture.smoothTerrainGrid(data.terrain,s.terrainSmooth);let low=Infinity;for(const z of data.terrain.values)low=Math.min(low,z);
- const terrainAt=(u,v)=>s.base+Math.max(0,R.sampleTerrain(ground,u,v)-low)*scale*s.terrainFactor;
+ const context=placementContext(R,data,s),{info,w,h,scale}=context;
  const alive=new Set(),keep=b=>{alive.add(b);return b;},drop=b=>{if(alive.delete(b))b.delete();};const audit=[];
  try{
   let result=keep(makeBody(lib,base.vertices,base.indices,base.classes));
@@ -179,9 +215,7 @@ export async function unionOfficial(R,data,s,base,models,lib,{signal}={}){
   let batch=[];
   for(let index=0;index<models.length;index++){
    signal?.throwIfAborted();const model=validateSolid(models[index]);R.meshProgress?.({step:'Amtliche Dach- und Wandflächen verbinden',done:index,total:models.length,pass:1});
-   const uv=R.normalized(data.bounds,model.vertices.map(p=>p.slice(0,2))),groundIDs=new Set(model.triangles.flatMap((t,i)=>model.kinds[i]==='GroundSurface'?t:[]));if(!groundIDs.size)throw sourceError('Gebäudeboden fehlt.');
-   let shift=-Infinity;for(const i of groundIDs){const [u,v]=uv[i];shift=Math.max(shift,terrainAt(R.clamp(u,0,1),R.clamp(v,0,1))-(model.vertices[i][2]-model.ground)*scale);}
-   const vertices=Float32Array.from(model.vertices.flatMap((p,i)=>[(uv[i][0]-.5)*w,(.5-uv[i][1])*h,shift+(p[2]-model.ground)*scale]));
+   const {vertices,shift}=placedSource(R,data,context,model);
    const shell=keep(makeBody(lib,vertices,model.triangles.flat())),parts=[shell];
    for(let i=0;i<model.triangles.length;i++)if(model.kinds[i]==='GroundSurface'){const f=foundation(lib,vertices,model.triangles[i]);if(f)parts.push(keep(f));}
    let supported=keep(lib.Manifold.union(parts));for(const p of parts)drop(p);
@@ -193,18 +227,24 @@ export async function unionOfficial(R,data,s,base,models,lib,{signal}={}){
   if(batch.length){const next=keep(lib.Manifold.union([result,...batch]));drop(result);for(const m of batch)drop(m);result=next;}
   if(result.status()!=='NoError'||!(result.volume()>0))throw sourceError('Amtliches Gesamtmodell ist nicht druckbar.','OFFICIAL_BOOLEAN');
   const joined=recoverPrintConnectivity(lib,result,w,h,{signal,progress:p=>R.meshProgress?.(p)});if(joined.result!==result){const next=keep(joined.result);drop(result);result=next;}const printSupportAudit=joined.audit;
-  const out=result.getMesh(),vertices=new Float32Array(out.numVert*3),classes=new Uint8Array(out.numVert);let zmax=0;
-  for(let i=0;i<out.numVert;i++){const p=i*out.numProp;vertices.set(out.vertProperties.slice(p,p+3),i*3);classes[i]=Math.round(R.clamp(out.vertProperties[p+3]||0,0,7));zmax=Math.max(zmax,vertices[i*3+2]);}
-  return {...base,vertices,classes,indices:Uint32Array.from(out.triVerts),zmax,landFaces:undefined,preview:undefined,kind:'architecture',officialPlacement:audit,printSupportAudit,booleanKernel:'Manifold 3.5.4; SHA-256 pinned',buildingCount:base.buildingCount+audit.length};
+  const finalized=finalizePrintBody(result,{signal}),{vertices,classes,indices}=finalized.mesh;let zmax=0;
+  printSupportAudit.push(...finalized.audit);for(let i=2;i<vertices.length;i+=3)zmax=Math.max(zmax,vertices[i]);
+  return {...base,vertices,classes,indices,zmax,landFaces:undefined,preview:undefined,kind:'architecture',officialPlacement:audit,printSupportAudit,booleanKernel:'Manifold 3.5.4; SHA-256 pinned',buildingCount:base.buildingCount+audit.length};
  }finally{for(const b of alive)b.delete();}
 }
 export async function buildOfficial(R,data,settings,{signal=AbortSignal.timeout(90000),loader,server=false,kernelLoader=loadKernel}={}){
- const s={...settings,buildingFactor:1,landmarkFactor:1,landmarkWidth:1,architectureMode:'mapped',surfaceMode:'classic'},selected=await selectOfficial(data,{signal,loader,server}),prepared=schematicBase(R,data,selected.models);
+ const s={...settings,buildingFactor:1,landmarkFactor:1,landmarkWidth:1,architectureMode:'mapped',surfaceMode:'classic'},selected=await selectOfficial(data,{signal,loader,server});
+ const lib=selected.models.length?await kernelLoader():null;
+ const checked=lib?preflightOfficial(R,data,s,selected.models,lib,{signal}):{models:[],rejected:[]};
+ selected.models=checked.models;
+ selected.audit={...selected.audit,direct:checked.models.filter(m=>m.source.method==='direct-surfaces').length,derived:checked.models.filter(m=>m.source.method!=='direct-surfaces').length,rejected:[...selected.audit.rejected,...checked.rejected],kernelRejected:checked.rejected};
+ const prepared=schematicBase(R,data,selected.models);
  R.meshProgress?.({step:'Gelände und ausdrücklich schematische Datenlücken',pass:1});
  let base;try{base=R.buildMesh(prepared.data,s);}catch(e){if(!data.sourceAudit)throw e;base=contactEnvelope(R,prepared.data,s,e);}
- const mesh=selected.models.length?await unionOfficial(R,data,s,base,selected.models,await kernelLoader(),{signal}):base;
+ const mesh=selected.models.length?await unionOfficial(R,data,s,base,selected.models,lib,{signal}):base;
  mesh.officialAudit={...selected.audit,schematic:prepared.schematic,replacedMappedFootprints:prepared.replaced,roofPreservation:prepared.roofAudit,buildingEvidence:buildBuildingEvidence(selected.models,prepared.data.buildings,s),printAdjustments:mesh.printSupportAudit||[],printSupports:(mesh.printSupportAudit||[]).filter(x=>x.kind==='print-support'),strictScale:true,warning:'Amtliche LoD2-Flächen können bereits generalisiert sein. Fehlende Fassadendetails werden nicht erfunden.'};
  mesh.officialCache=selected.cache;
  mesh.surveyReason=`Flächen zuerst: ${selected.audit.direct} direkte Modelle · ${selected.audit.derived} aus klassifizierten Messpunkten · ${prepared.schematic} schematische Kartenkörper. `+(selected.audit.reports.filter(r=>r.reason).map(r=>r.reason).join(' ')||'Dach- und Wandflächen unverändert übernommen; Ausschnitt und Druckfundament gesondert angepasst.');
+ if(checked.rejected.length)mesh.surveyReason+=' '+checked.rejected.length+' fehlerhafte Quellkörper einzeln abgelehnt; vorhandene Kartenkörper bleiben ausdrücklich schematischer Ersatz. Details im Quellenbericht.';
  return mesh;
 }

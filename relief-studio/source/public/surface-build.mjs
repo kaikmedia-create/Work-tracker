@@ -1,5 +1,5 @@
 /** Shared by desktop, mobile module worker, legacy worker and main-thread fallback. */
-import {buildOfficial} from './official-mesh.mjs';
+import {buildOfficial} from './official-engine.mjs';
 import * as survey from './survey29.js';
 import {fuseBuildingMeasurements,samplerFromSurvey} from './hybrid-buildings.mjs';
 export async function buildSurface(R,data,settings,{loadSurvey=survey.loadSurvey,signal=AbortSignal.timeout(90000),...options}={}){

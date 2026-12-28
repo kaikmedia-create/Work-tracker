@@ -1,0 +1,22 @@
+/** Live official archive integration, independent of WFS uptime. The archive
+ * SHA-256, parser rejections and BOTH serialized export audits are retained.
+ * These are real LoD2 buildings on analytic test terrain, not a DGM certificate.
+ */
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile,mkdir,writeFile} from 'node:fs/promises';import {join} from 'node:path';import {createHash} from 'node:crypto';
+import '../public/core.js';import '../public/architecture.js';
+import {parseCityGML} from '../public/official-geometry.mjs';import {LGL} from '../public/official-sources.mjs';import {readGMLZip,readLimited} from '../public/official-archive.mjs';import {buildOfficial} from '../public/official-engine.mjs';import {model3mf} from '../public/official-export.mjs';import {launchKernel} from './launch-kernel.mjs';import {checkSTL,check3MF} from './export-roundtrip.mjs';
+const R=globalThis.RS,skip=!process.env.CI&&!process.env.RELIEF_ARCHIVE_DIR&&process.env.RELIEF_NETWORK_TESTS!=='1',archives=new Map();
+const areas=[['windeck',[8.6764,49.5454,8.6787,49.5471],['475_5488'],6],['wachenburg',[8.684,49.5485,8.687,49.5507],['477_5488'],11],['heidelberg-schloss',[8.713,49.408,8.718,49.412],['479_5472'],100],['heidelberg-altstadt',[8.704,49.410,8.710,49.4145],['477_5472'],800],['weinheim-wohngebiet',[8.654,49.549,8.659,49.552],['473_5488','475_5488'],200]];
+async function archive(tile){if(!archives.has(tile))archives.set(tile,(async()=>{const url=`https://opengeodata.lgl-bw.de/data/lod2/LoD2_32_${tile}_2_bw.zip`,raw=process.env.RELIEF_ARCHIVE_DIR?await readFile(join(process.env.RELIEF_ARCHIVE_DIR,tile+'.zip')):await readLimited(await fetch(url,{signal:AbortSignal.timeout(45000)}),45_000_000);return {url,sha256:createHash('sha256').update(raw).digest('hex'),bytes:raw.length,files:await readGMLZip(raw)};})());return archives.get(tile);}
+for(const [name,bounds,tiles,minimum]of areas)test('official archive geometry and export: '+name,{skip,timeout:180000},async()=>{
+ const start=performance.now(),models=[],rejected=[],sources=[];
+ for(const tile of tiles){const a=await archive(tile);sources.push({url:a.url,archiveSHA256:a.sha256,bytes:a.bytes});for(const file of a.files){const parsed=parseCityGML(file.text,{...LGL,url:a.url,archiveSHA256:a.sha256,file:file.name},bounds);models.push(...parsed.models);rejected.push(...parsed.rejected);}}
+ const pack={schema:'rs-official-pack-1',bounds,models:[...new Map(models.map(m=>[m.id,m])).values()],rejected};assert(pack.models.length>=minimum,'Actual native geometry coverage has unexpectedly regressed');const before=JSON.stringify(pack);
+ const data={bounds,buildings:[],roads:[],water:[],parks:[],trees:[],landmarks:[],terrain:{cols:2,rows:2,values:[100,100.3,100.2,100.5]},officialInput:pack},settings=R.cleanSettings({mode:'model',modelWidth:180,resolution:65,frame:1,roadRelief:0});
+ const mesh=await buildOfficial(R,data,settings,{kernelLoader:launchKernel});assert.equal(JSON.stringify(pack),before,'Source geometry must remain byte-identical');assert.equal(mesh.officialAudit.printTopology.status,'passed');
+ const invalid=mesh.officialAudit.kernelRejected||[];assert.equal(mesh.officialPlacement.length+invalid.length,pack.models.length,'Every source must be placed or explicitly rejected');assert(mesh.officialPlacement.length>=minimum);assert(invalid.length<=Math.max(1,Math.floor(pack.models.length*.05)),'Unexpected mass source rejection');
+ const stl=R.stl(mesh),threeMF=await model3mf(R,mesh,name).arrayBuffer(),stlAudit=checkSTL(stl,mesh.indices.length/3),threeMFAudit=check3MF(threeMF,mesh.indices.length/3);
+ const report={name,bounds,sourceModels:pack.models.length,placed:mesh.officialPlacement.length,sourceRejected:rejected.length,kernelRejected:invalid,sources,triangles:mesh.indices.length/3,elapsedMs:Math.round(performance.now()-start),terrain:'analytic test slope; not surveyed DGM',stlBytes:stl.byteLength,threeMFBytes:threeMF.byteLength,stlAudit,threeMFAudit,adjustments:mesh.officialAudit.printAdjustments};
+ console.log('ARCHIVE_GEOMETRY_EXPORT',JSON.stringify(report));await mkdir('test-artifacts',{recursive:true});await writeFile('test-artifacts/'+name+'-export.json',JSON.stringify(report,null,2));
+ if(process.env.RELIEF_SAVE_EXPORTS){await writeFile('test-artifacts/'+name+'.stl',new Uint8Array(stl));await writeFile('test-artifacts/'+name+'.3mf',new Uint8Array(threeMF));}
+});
