@@ -1,3 +1,5 @@
+import './finalize-search.test.mjs';
+import './captured-wfs.test.mjs';
 import './numeric-print.test.mjs';
 import './source-preflight.test.mjs';
 import './archive-geometry.test.mjs';

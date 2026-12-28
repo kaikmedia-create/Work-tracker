@@ -10,11 +10,15 @@ function unpack(out){
 }
 function kernelView(mesh){const numVert=mesh.vertices.length/3,vertProperties=new Float32Array(numVert*4);for(let i=0;i<numVert;i++){vertProperties.set(mesh.vertices.slice(i*3,i*3+3),i*4);vertProperties[i*4+3]=mesh.classes[i];}return {numVert,numProp:4,vertProperties,triVerts:mesh.indices};}
 function bounds(mesh){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(let i=0;i<mesh.vertices.length;i++){const k=i%3,x=mesh.vertices[i];b[k]=Math.min(b[k],x);b[k+3]=Math.max(b[k+3],x);}return b;}
+// A whole decade between the two smallest candidates skipped a safe solution
+// for the captured Weinheim WFS union. Sample its geometric midpoint without
+// relaxing ANY topology, volume, surface-area or displacement acceptance cap.
+export const PRINT_REPAIR_TOLERANCES=Object.freeze([1e-5,Math.sqrt(1e-5*1e-4),1e-4,0.0005,0.001,0.002,0.005]);
 export function finalizePrintBody(body,{signal}={}){
  const original=unpack(body.getMesh()),before=inspectPrintMesh(original);
  if(before.status!=='failed')return {mesh:original,audit:[]};
  const originalBounds=bounds(original),volume=body.volume(),area=body.surfaceArea(),attempts=[];
- for(const resetFaces of [false,true])for(const toleranceMm of [1e-5,1e-4,0.0005,0.001,0.002,0.005]){
+ for(const resetFaces of [false,true])for(const toleranceMm of PRINT_REPAIR_TOLERANCES){
   signal?.throwIfAborted();let source=body,candidate,precise;
   try{
    if(resetFaces)source=body.asOriginal();
