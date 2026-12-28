@@ -1,6 +1,8 @@
 /** Bounded official archive and live WFS capture for repeatable QA. */
 import {mkdir,writeFile,readFile} from 'node:fs/promises';import {join} from 'node:path';import {gzipSync} from 'node:zlib';import {createHash} from 'node:crypto';
 import {parseCityGML} from '../public/official-geometry.mjs';import {readLimited,readGMLZip} from '../public/official-archive.mjs';import {LGL,loadOfficial} from '../public/official-sources.mjs';
+import {verifyFidelityCapture} from './verify_fidelity_capture.mjs';
+const minimumModels={'windeck':6,'wachenburg':11,'heidelberg-schloss':1,'heidelberg-altstadt':10,'weinheim-wohngebiet':5};
 const dir='test-artifacts/sources';await mkdir(dir,{recursive:true});
 const areas=[['windeck',[8.6764,49.5454,8.6787,49.5471],['475_5488']],['wachenburg',[8.684,49.5485,8.687,49.5507],['477_5488']],['heidelberg-schloss',[8.713,49.408,8.718,49.412],['479_5472']],['heidelberg-altstadt',[8.704,49.410,8.710,49.4145],['477_5472']],['weinheim-wohngebiet',[8.654,49.549,8.659,49.552],['473_5488','475_5488']]];
 const archives=new Map(),reports=[];
@@ -14,6 +16,11 @@ for(const [name,bounds]of areas){
  if(!pack.reports.some(r=>r.transport==='wfs-citygml'&&r.queryComplete)){
   probeUnavailable=true;if(strictHealth)process.exitCode=1;
   console.log('::warning::LGL WFS probe unavailable. This is not a successful live acquisition. Native archive and export acceptance remain mandatory; npm run test:network preserves strict health failures.');
+ }else{
+  // Acquisition alone is not launch acceptance. Build exactly the captured
+  // response, verify source immutability and read back BOTH actual exports.
+  // Geometry failures propagate; only provider unavailability may warn above.
+  await verifyFidelityCapture({name,bounds,minimum:minimumModels[name],pack,saveExports:true});
  }
 }
 for(const tile of [...new Set(areas.flatMap(a=>a[2]))]){
