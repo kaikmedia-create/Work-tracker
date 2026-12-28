@@ -1,3 +1,7 @@
+/** Launch QA runs on main pushes as well as pull requests. Include the real
+ * UI/export suite here so its main-only Pages acceptance is actually executed.
+ * Application code and the independent geometry assertions are unchanged. */
+import './official-browser.test.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {kernelTopology,separatePrintContacts} from '../public/official-contact.mjs';import {inspectPrintMesh} from '../public/official-print.mjs';
 const faces=[0,3,2,0,2,1,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7,4,5,6,4,6,7];
